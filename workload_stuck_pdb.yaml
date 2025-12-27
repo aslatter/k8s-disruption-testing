@@ -1,0 +1,52 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: stuck-pdb
+  namespace: default
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: stuck-pdb
+  template:
+    metadata:
+      labels:
+        app: stuck-pdb
+    spec:
+      nodeSelector:
+        node-pool: termdemo
+      tolerations:
+        - key: example.com/termdemo
+          operator: "Exists"
+          effect: "NoSchedule"
+      
+      containers:
+        - name: main
+          image: public.ecr.aws/docker/library/busybox:1.37
+          command:
+            - /bin/sh
+            - -c
+            - |
+              # Trap SIGTERM and ignore it (simulates app not handling shutdown)
+              trap 'echo "Received SIGTERM, ignoring..."' TERM
+
+              echo "Pod started"
+              echo "I will ignore SIGTERM and only die to SIGKILL"
+
+              # Keep running forever
+              while true; do
+                sleep 10
+                echo "Still running at $(date)"
+              done
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: stuck-pdb
+  namespace: default
+spec:
+  minAvailable: 3
+  selector:
+    matchLabels:
+      app: stuck-pdb

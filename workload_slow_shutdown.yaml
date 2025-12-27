@@ -1,0 +1,42 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: slow-terminate
+  namespace: default
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: slow-terminate
+  template:
+    metadata:
+      labels:
+        app: slow-terminate
+    spec:
+      nodeSelector:
+        node-pool: termdemo
+      tolerations:
+        - key: example.com/termdemo
+          operator: "Exists"
+          effect: "NoSchedule"
+      terminationGracePeriodSeconds: 600  # 10 minutes!
+      
+      containers:
+        - name: stubborn-app
+          image: public.ecr.aws/docker/library/busybox:1.37
+          command:
+            - /bin/sh
+            - -c
+            - |
+              # Trap SIGTERM and ignore it (simulates app not handling shutdown)
+              trap 'echo "Received SIGTERM, ignoring..."' TERM
+              
+              echo "Pod started, PID $$"
+              echo "I will ignore SIGTERM and only die to SIGKILL"
+              
+              # Keep running forever
+              while true; do
+                sleep 10
+                echo "Still running at $(date)"
+              done

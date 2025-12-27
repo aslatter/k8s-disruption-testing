@@ -1,0 +1,64 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: slow-pdb
+  namespace: default
+spec:
+  replicas: 4
+  selector:
+    matchLabels:
+      app: slow-pdb
+  template:
+    metadata:
+      labels:
+        app: slow-pdb
+    spec:
+      nodeSelector:
+        node-pool: termdemo
+      tolerations:
+        - key: example.com/termdemo
+          operator: "Exists"
+          effect: "NoSchedule"
+      terminationGracePeriodSeconds: 3
+      
+      containers:
+        - name: stubborn-app
+          image: public.ecr.aws/docker/library/busybox:1.37
+          command:
+            - /bin/sh
+            - -c
+            - |
+              # Trap SIGTERM and ignore it (simulates app not handling shutdown)
+              trap 'echo "Received SIGTERM, ignoring..."' TERM
+
+              echo "Pod started"
+              echo "I will ignore SIGTERM and only die to SIGKILL"
+
+              rm -f /tmp/ready
+              echo "Starting; will become Ready in 60s"
+              sleep 60
+              touch /tmp/ready
+              echo "Ready!"
+
+              # Keep running forever
+              while true; do
+                sleep 10
+                echo "Still running at $(date)"
+              done
+          readinessProbe:
+            exec:
+              command: ["sh","-c","test -f /tmp/ready"]
+            periodSeconds: 2
+            failureThreshold: 1
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: slow-pdb
+  namespace: default
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: slow-pdb

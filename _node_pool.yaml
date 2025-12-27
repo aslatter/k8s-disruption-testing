@@ -1,0 +1,36 @@
+apiVersion: karpenter.sh/v1
+kind: NodePool
+metadata:
+  name: termdemo
+spec:
+  template:
+    metadata:
+      labels:
+        node-pool: termdemo
+    spec:
+      nodeClassRef:
+        group: karpenter.k8s.aws
+        kind: EC2NodeClass
+        name: default
+
+      taints:
+        - key: example.com/termdemo
+          effect: NoSchedule
+
+      expireAfter: Never
+
+      # terminationGracePeriod: 10s
+
+      requirements:
+        - key: "karpenter.k8s.aws/instance-size"
+          operator: NotIn
+          values: ["nano", "micro"]
+        - key: "karpenter.k8s.aws/instance-family"
+          operator: In
+          values: ["t3", "t3a", "t4g"]
+        - key: "kubernetes.io/os"
+          operator: "In"
+          values: ["linux"]
+        - key: "karpenter.sh/capacity-type"
+          operator: In
+          values: ["on-demand"]
